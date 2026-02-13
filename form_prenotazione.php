@@ -107,6 +107,41 @@ $notti = $diff->days;
         <link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon-32x32.png">
         <link rel="icon" type="image/png" sizes="16x16" href="assets/img/favicon-16x16.png">
 
+    <style>
+        .guest-stepper-status {
+            margin: 12px 0 18px;
+            font-size: 14px;
+            color: #666;
+            text-align: center;
+        }
+
+        .guest-step-actions {
+            display: flex;
+            gap: 10px;
+            justify-content: space-between;
+            margin-top: 16px;
+        }
+
+        .action-button-secondary {
+            background: #eceff3;
+            color: #3d4a57;
+            border: 0;
+            border-radius: 6px;
+            padding: 10px 16px;
+            cursor: pointer;
+        }
+
+        @media (max-width: 768px) {
+            .guest-step-actions {
+                position: sticky;
+                bottom: 0;
+                background: #fff;
+                padding-top: 10px;
+                padding-bottom: 6px;
+            }
+        }
+    </style>
+
 </head>
 <body>
 	   <!-- Google Translate Widget -->
@@ -1098,9 +1133,10 @@ NOTA BENE: Entrambi i passaggi sono obbligatori per potere proseguire.
             
             <div id="ospiti" <?php if($prenotazione['ospiti']+$prenotazione['neonati']==1){ echo 'style="display:none"';} ?>>
                 <h3>Ospiti</h3>
+                <p id="guest-stepper-status" class="guest-stepper-status" style="display:none;"></p>
                 
                 <?php for ($i = 0; $i < $ospiticiclo-1; $i++): ?>
-                    <div class="guest">
+                    <div class="guest guest-step" data-guest-step="<?php echo $i; ?>">
                         <h3>Ospite <?php echo $i + 2; ?></h3>
 						<?php
 						if($prenotazione['stato']!=0){
@@ -1830,6 +1866,11 @@ NOTA BENE: Entrambi i passaggi sono obbligatori per potere proseguire.
                         <div class="form-group">
                             <label class="hint">Documento Ospite (Retro)</label>
                             <input type="file" name="ospite_documento_retro[<?php echo $i; ?>]"  <?php if($prenotazione['stato']!=1){echo "required";} ?> />
+                        </div>
+
+                        <div class="guest-step-actions">
+                            <button type="button" class="action-button-secondary guest-prev">Ospite precedente</button>
+                            <button type="button" class="action-button guest-next">Ospite successivo</button>
                         </div>
                     </div>
                 <?php endfor; ?>
@@ -2677,6 +2718,75 @@ NOTA BENE: Entrambi i passaggi sono obbligatori per potere proseguire.
 toggleCapFields();
 
 $('#pf_nazione, #soc_nazione').on('change', toggleCapFields);
+
+        function initGuestStepper() {
+            const $guestBlocks = $('#ospiti .guest-step');
+            if ($guestBlocks.length === 0) {
+                return;
+            }
+
+            let currentIndex = 0;
+            const $status = $('#guest-stepper-status');
+
+            function validateCurrentGuest() {
+                const $current = $guestBlocks.eq(currentIndex);
+                let valid = true;
+
+                $current.find('[required]').each(function () {
+                    if (!$(this).val()) {
+                        valid = false;
+                        $(this).addClass('field-error');
+                    } else {
+                        $(this).removeClass('field-error');
+                    }
+                });
+
+                return valid;
+            }
+
+            function updateView() {
+                $guestBlocks.hide().attr('aria-hidden', 'true');
+                const $current = $guestBlocks.eq(currentIndex);
+                $current.show().attr('aria-hidden', 'false');
+
+                const isFirst = currentIndex === 0;
+                const isLast = currentIndex === $guestBlocks.length - 1;
+
+                $current.find('.guest-prev').toggle(!isFirst);
+                $current.find('.guest-next').text(isLast ? 'Fine ospiti' : 'Ospite successivo');
+
+                $status
+                    .show()
+                    .text('Compila un ospite alla volta: ' + (currentIndex + 2) + ' di ' + ($guestBlocks.length + 1));
+
+                $('html, body').animate({ scrollTop: $current.offset().top - 20 }, 200);
+            }
+
+            $guestBlocks.each(function (index) {
+                $(this).find('.guest-prev').on('click', function () {
+                    if (index > 0) {
+                        currentIndex = index - 1;
+                        updateView();
+                    }
+                });
+
+                $(this).find('.guest-next').on('click', function () {
+                    if (!validateCurrentGuest()) {
+                        alert('Completa prima i dati (inclusi i documenti obbligatori) dell\'ospite corrente.');
+                        return;
+                    }
+
+                    if (index < $guestBlocks.length - 1) {
+                        currentIndex = index + 1;
+                        updateView();
+                    }
+                });
+            });
+
+            updateView();
+        }
+
+        initGuestStepper();
 
     });
 </script>
